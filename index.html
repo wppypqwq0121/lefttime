@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="theme-color-meta" name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="倒數換算" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>倒數與時間換算工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    };
+  </script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200">
+  <div class="w-full max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-6">
+
+    <!-- 右上角極簡深淺色切換按鈕 -->
+    <div class="flex justify-end">
+      <button
+        id="theme-toggle"
+        type="button"
+        aria-label="切換深色或淺色模式"
+        title="切換深色/淺色模式"
+        class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm transition-colors cursor-pointer shrink-0"
+      >
+        <svg id="icon-moon" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"></path>
+        </svg>
+        <svg id="icon-sun" class="w-4 h-4 sm:w-5 sm:h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="5"></circle>
+          <path stroke-linecap="round" d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- 1. 主視覺焦點：剩餘總秒數 + 剩餘總分鐘 / 剩餘總小時 -->
+    <section aria-label="剩餘總秒數換算" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm text-center flex flex-col items-center">
+      <div class="flex items-center justify-center gap-2 mb-3">
+        <span class="text-xs sm:text-sm font-semibold tracking-wider text-slate-500 dark:text-slate-400">剩餘總秒數</span>
+        <span id="status-badge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+          已抵達目標時間
+        </span>
+      </div>
+
+      <p id="total-seconds" class="font-mono text-4xl sm:text-6xl lg:text-7xl font-extrabold tabular-nums tracking-tight text-blue-600 dark:text-blue-400 leading-tight break-all">
+        0
+      </p>
+      <p class="mt-2 text-xs sm:text-sm font-medium text-slate-400 dark:text-slate-500">秒</p>
+
+      <div class="w-full max-w-md h-px bg-slate-100 dark:bg-slate-800 my-6"></div>
+
+      <div class="w-full max-w-md grid grid-cols-2 gap-3 sm:gap-4">
+        <div class="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">剩餘總分鐘</p>
+          <p id="total-minutes" class="mt-1 font-mono text-lg sm:text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white break-all">0</p>
+          <p class="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">分鐘</p>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">剩餘總小時</p>
+          <p id="total-hours" class="mt-1 font-mono text-lg sm:text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white break-all">0</p>
+          <p class="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">小時</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 剩餘時間（幾年幾月幾日幾時幾分幾秒） -->
+    <section aria-label="剩餘時間" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-sm">
+      <h2 class="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-4 px-1">剩餘時間（真實曆法）</h2>
+
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3">
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4 text-center">
+          <div id="cd-years" class="font-mono text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white leading-none">00</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">年</div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4 text-center">
+          <div id="cd-months" class="font-mono text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white leading-none">00</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">月</div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4 text-center">
+          <div id="cd-days" class="font-mono text-2xl sm:text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white leading-none">00</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">日</div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4 text-center">
+          <div id="cd-hours" class="font-mono text-2xl sm:text-3xl font-extrabold tabular-nums text-blue-600 dark:text-blue-400 leading-none">00</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">時</div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4 text-center">
+          <div id="cd-minutes" class="font-mono text-2xl sm:text-3xl font-extrabold tabular-nums text-blue-600 dark:text-blue-400 leading-none">00</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">分</div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5 sm:p-4 text-center">
+          <div id="cd-seconds" class="font-mono text-2xl sm:text-3xl font-extrabold tabular-nums text-blue-600 dark:text-blue-400 leading-none">00</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2">秒</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 時間的量：固定單位秒數參考 -->
+    <section aria-label="時間的量參考" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-3.5 px-1">
+        <h2 class="text-xs font-semibold tracking-wider text-slate-500 dark:text-slate-400">時間的量</h2>
+        <span class="text-[11px] text-slate-400 dark:text-slate-500">單位秒數對照</span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div class="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">一小時</div>
+          <div class="mt-1 font-mono text-sm sm:text-base font-bold tabular-nums text-slate-900 dark:text-white">3,600 <span class="text-xs font-normal text-slate-400">秒</span></div>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">一天</div>
+          <div class="mt-1 font-mono text-sm sm:text-base font-bold tabular-nums text-slate-900 dark:text-white">86,400 <span class="text-xs font-normal text-slate-400">秒</span></div>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5">
+          <div class="flex items-baseline justify-between gap-1">
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">一個月</span>
+            <span class="text-[10px] text-slate-400 dark:text-slate-500">30天</span>
+          </div>
+          <div class="mt-1 font-mono text-sm sm:text-base font-bold tabular-nums text-slate-900 dark:text-white">2,592,000 <span class="text-xs font-normal text-slate-400">秒</span></div>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 rounded-2xl p-3.5">
+          <div class="flex items-baseline justify-between gap-1">
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">一年</span>
+            <span class="text-[10px] text-slate-400 dark:text-slate-500">365天</span>
+          </div>
+          <div class="mt-1 font-mono text-sm sm:text-base font-bold tabular-nums text-slate-900 dark:text-white">31,536,000 <span class="text-xs font-normal text-slate-400">秒</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 可收合的「選擇倒數長度」設定區（預設收合，減少日常干擾） -->
+    <section aria-label="選擇倒數長度" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden">
+      <button
+        id="settings-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="settings-panel"
+        class="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+      >
+        <span class="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">選擇倒數長度</span>
+        <span class="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+          <span id="settings-toggle-label">展開設定</span>
+          <svg id="settings-chevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+          </svg>
+        </span>
+      </button>
+
+      <div id="settings-panel" class="hidden px-5 sm:px-6 pb-5 sm:pb-6 pt-1 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-5">
+        <div class="flex flex-wrap items-center gap-2 pt-3">
+          <span class="text-xs font-medium text-slate-400 dark:text-slate-500 mr-1">快速選擇：</span>
+          <button type="button" data-preset-years="10" class="preset-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-900 hover:text-white dark:hover:bg-blue-600 text-xs font-semibold transition-colors cursor-pointer">+10 年</button>
+          <button type="button" data-preset-years="20" class="preset-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-900 hover:text-white dark:hover:bg-blue-600 text-xs font-semibold transition-colors cursor-pointer">+20 年</button>
+          <button type="button" data-preset-years="30" class="preset-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-900 hover:text-white dark:hover:bg-blue-600 text-xs font-semibold transition-colors cursor-pointer">+30 年</button>
+          <button type="button" data-preset-years="50" class="preset-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-900 hover:text-white dark:hover:bg-blue-600 text-xs font-semibold transition-colors cursor-pointer">+50 年</button>
+          <button type="button" data-preset-years="100" class="preset-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-900 hover:text-white dark:hover:bg-blue-600 text-xs font-semibold transition-colors cursor-pointer">+100 年</button>
+        </div>
+
+        <form id="custom-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div class="flex items-center gap-2 flex-1">
+            <input
+              id="custom-value"
+              type="number"
+              min="1"
+              max="9999"
+              step="1"
+              value="10"
+              required
+              aria-label="倒數數值"
+              class="w-full sm:w-32 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 outline-none text-sm font-mono font-semibold tabular-nums transition-all"
+            />
+            <select
+              id="custom-unit"
+              aria-label="倒數單位"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 outline-none text-sm font-medium transition-all cursor-pointer"
+            >
+              <option value="years">年</option>
+              <option value="months">月</option>
+              <option value="days">日</option>
+            </select>
+            <span class="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline">（從現在起算）</span>
+          </div>
+
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+          >
+            開始倒數
+          </button>
+        </form>
+
+        <div class="h-px bg-slate-100 dark:bg-slate-800"></div>
+
+        <!-- 指定目標日期與時間選擇器 -->
+        <form id="date-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
+            <label for="target-datetime" class="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">指定目標日期：</label>
+            <input
+              id="target-datetime"
+              type="datetime-local"
+              required
+              aria-label="指定目標日期與時間"
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 outline-none text-sm font-mono tabular-nums transition-all dark:[color-scheme:dark]"
+            />
+          </div>
+
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border dark:border-slate-700 text-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer shrink-0"
+          >
+            套用日期
+          </button>
+        </form>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 簡潔頁尾 -->
+  <footer class="py-6 text-center text-[11px] text-slate-400 dark:text-slate-600">
+    目標時間戳記自動儲存於本機瀏覽器，關閉重開依然精準倒數。
+  </footer>
+
+  <script>
+    const TARGET_STORAGE_KEY = 'minimal_countdown_target_ts';
+    const THEME_STORAGE_KEY = 'minimal_countdown_theme';
+
+    const pad = (n) => String(Math.floor(Math.max(0, n))).padStart(2, '0');
+    const formatNum = (n) => Math.floor(Math.max(0, n)).toLocaleString('en-US');
+
+    /**
+     * 使用真實曆法逐年、逐月計算兩個時間點的差值（正確處理大小月與閏年）
+     */
+    function calculateCalendarDiff(fromDate, toDate) {
+      if (toDate.getTime() <= fromDate.getTime()) {
+        return { isReached: true, years: 0, months: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
+      }
+
+      let years = toDate.getFullYear() - fromDate.getFullYear();
+      let months = toDate.getMonth() - fromDate.getMonth();
+      let days = toDate.getDate() - fromDate.getDate();
+      let hours = toDate.getHours() - fromDate.getHours();
+      let minutes = toDate.getMinutes() - fromDate.getMinutes();
+      let seconds = toDate.getSeconds() - fromDate.getSeconds();
+
+      if (seconds < 0) {
+        seconds += 60;
+        minutes -= 1;
+      }
+      if (minutes < 0) {
+        minutes += 60;
+        hours -= 1;
+      }
+      if (hours < 0) {
+        hours += 24;
+        days -= 1;
+      }
+      if (days < 0) {
+        const prevMonthLastDay = new Date(toDate.getFullYear(), toDate.getMonth(), 0).getDate();
+        days += prevMonthLastDay;
+        months -= 1;
+      }
+      if (months < 0) {
+        months += 12;
+        years -= 1;
+      }
+
+      return { isReached: false, years, months, days, hours, minutes, seconds };
+    }
+
+    // 深色 / 淺色模式切換
+    const themeToggle = document.getElementById('theme-toggle');
+    const iconMoon = document.getElementById('icon-moon');
+    const iconSun = document.getElementById('icon-sun');
+    const themeColorMeta = document.getElementById('theme-color-meta');
+
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      iconMoon.classList.toggle('hidden', isDark);
+      iconSun.classList.toggle('hidden', !isDark);
+      if (themeColorMeta) {
+        themeColorMeta.setAttribute('content', isDark ? '#020617' : '#0f172a');
+      }
+      localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+    }
+
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(savedTheme ? savedTheme === 'dark' : prefersDark);
+
+    themeToggle.addEventListener('click', () => {
+      applyTheme(!document.documentElement.classList.contains('dark'));
+    });
+
+    // 「選擇倒數長度」設定區收合控制（預設收合）
+    const settingsToggle = document.getElementById('settings-toggle');
+    const settingsPanel = document.getElementById('settings-panel');
+    const settingsToggleLabel = document.getElementById('settings-toggle-label');
+    const settingsChevron = document.getElementById('settings-chevron');
+
+    settingsToggle.addEventListener('click', () => {
+      const isExpanded = settingsToggle.getAttribute('aria-expanded') === 'true';
+      const nextExpanded = !isExpanded;
+      settingsToggle.setAttribute('aria-expanded', String(nextExpanded));
+      settingsPanel.classList.toggle('hidden', !nextExpanded);
+      settingsToggleLabel.textContent = nextExpanded ? '收合設定' : '展開設定';
+      settingsChevron.classList.toggle('rotate-180', nextExpanded);
+    });
+
+    // DOM 參照
+    const statusBadge = document.getElementById('status-badge');
+    const cdYears = document.getElementById('cd-years');
+    const cdMonths = document.getElementById('cd-months');
+    const cdDays = document.getElementById('cd-days');
+    const cdHours = document.getElementById('cd-hours');
+    const cdMinutes = document.getElementById('cd-minutes');
+    const cdSeconds = document.getElementById('cd-seconds');
+    const totalSecondsEl = document.getElementById('total-seconds');
+    const totalMinutesEl = document.getElementById('total-minutes');
+    const totalHoursEl = document.getElementById('total-hours');
+    const customForm = document.getElementById('custom-form');
+    const customValueInput = document.getElementById('custom-value');
+    const customUnitSelect = document.getElementById('custom-unit');
+    const dateForm = document.getElementById('date-form');
+    const targetDatetimeInput = document.getElementById('target-datetime');
+
+    function toDatetimeLocalValue(ts) {
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // 計算並儲存新的目標時間戳記
+    function setTargetByDuration(amount, unit) {
+      const target = new Date();
+      if (unit === 'years') {
+        target.setFullYear(target.getFullYear() + amount);
+      } else if (unit === 'months') {
+        target.setMonth(target.getMonth() + amount);
+      } else if (unit === 'days') {
+        target.setDate(target.getDate() + amount);
+      }
+      targetTimestamp = target.getTime();
+      localStorage.setItem(TARGET_STORAGE_KEY, String(targetTimestamp));
+      targetDatetimeInput.value = toDatetimeLocalValue(targetTimestamp);
+      updateCountdown();
+    }
+
+    // 初始化讀取目標時間戳記（預設 +10 年）
+    let targetTimestamp = Number(localStorage.getItem(TARGET_STORAGE_KEY));
+    if (!Number.isFinite(targetTimestamp) || targetTimestamp <= 0) {
+      const defaultTarget = new Date();
+      defaultTarget.setFullYear(defaultTarget.getFullYear() + 10);
+      targetTimestamp = defaultTarget.getTime();
+      localStorage.setItem(TARGET_STORAGE_KEY, String(targetTimestamp));
+    }
+    targetDatetimeInput.value = toDatetimeLocalValue(targetTimestamp);
+
+    // 更新畫面數字
+    function updateCountdown() {
+      const now = new Date();
+      const targetDate = new Date(targetTimestamp);
+
+      const diff = calculateCalendarDiff(now, targetDate);
+      statusBadge.classList.toggle('hidden', !diff.isReached);
+
+      cdYears.textContent = pad(diff.years);
+      cdMonths.textContent = pad(diff.months);
+      cdDays.textContent = pad(diff.days);
+      cdHours.textContent = pad(diff.hours);
+      cdMinutes.textContent = pad(diff.minutes);
+      cdSeconds.textContent = pad(diff.seconds);
+
+      const remainingMs = Math.max(0, targetTimestamp - now.getTime());
+      const totalSec = Math.floor(remainingMs / 1000);
+      const totalMin = Math.floor(totalSec / 60);
+      const totalHr = Math.floor(totalSec / 3600);
+
+      totalSecondsEl.textContent = formatNum(totalSec);
+      totalMinutesEl.textContent = formatNum(totalMin);
+      totalHoursEl.textContent = formatNum(totalHr);
+    }
+
+    // 綁定快速預設按鈕
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const years = Number(btn.dataset.presetYears);
+        customValueInput.value = String(years);
+        customUnitSelect.value = 'years';
+        setTargetByDuration(years, 'years');
+      });
+    });
+
+    // 綁定自訂倒數長度表單
+    customForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amount = Math.floor(Number(customValueInput.value));
+      const unit = customUnitSelect.value;
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      setTargetByDuration(amount, unit);
+    });
+
+    // 綁定指定目標日期與時間表單
+    dateForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!targetDatetimeInput.value) return;
+      const selectedDate = new Date(targetDatetimeInput.value);
+      if (Number.isNaN(selectedDate.getTime())) return;
+      targetTimestamp = selectedDate.getTime();
+      localStorage.setItem(TARGET_STORAGE_KEY, String(targetTimestamp));
+      updateCountdown();
+    });
+
+    // 啟動每秒即時更新
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    // 註冊 Service Worker 以支援離線與 PWA 安裝
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.error('Service Worker 註冊失敗：', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
